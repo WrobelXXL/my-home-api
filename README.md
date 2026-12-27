@@ -31,6 +31,18 @@ Gelesen werden die AC-Wallbox und das DC-Lademodul.
 
 Batterie und Wechselrichter sollten im Router feste IP-Adressen haben. Die API hat keinen Login und gehört nur ins Heimnetz.
 
+## Neue Versionen von selbst holen
+
+GitHub erreicht ein Coolify im Heimnetz nicht, deshalb wirkt dort „Auto Deploy“ nicht. Der Dienst `deploy` fragt alle zwei
+Minuten bei GitHub nach und startet den Deploy selbst:
+
+1. Coolify → **Settings** → **Advanced** → **API Access** einschalten.
+2. **Keys & Tokens** → **API tokens** → Token mit den Rechten **read** und **deploy** anlegen.
+3. Ihn hier als `DEPLOY_TOKEN` eintragen und ein letztes Mal von Hand deployen.
+
+Beobachtet werden `my-home-api` und `my-home-web`. Andere kommen in `DEPLOY_REPOS`, als `Name/Repo` mit Leerzeichen getrennt.
+Scheitert ein Deploy, versucht er es erst beim nächsten Push wieder. Der Token gehört nur in Coolify, nie in ein Repo.
+
 ## Wann das Auto zu sehen ist
 
 - Es lädt oder ist angesteckt: Es steht da, mit Kabel.
@@ -41,5 +53,5 @@ Batterie und Wechselrichter sollten im Router feste IP-Adressen haben. Die API h
 
 ## Aufbau
 
-`logik.py` macht aus Messwerten das Bild · `quellen.py` und `sigen.py` fragen die Geräte ab · `main.py` Adressen und Einstellungen ·
+`logik.py` macht aus Messwerten das Bild · `quellen.py` und `sigen.py` fragen die Geräte ab · `main.py` Adressen und Einstellungen · `deploy.py` holt neue Versionen ·
 `python -m pytest` testet alles ohne echte Geräte

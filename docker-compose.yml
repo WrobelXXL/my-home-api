@@ -33,6 +33,24 @@ services:
     security_opt: ["no-new-privileges:true"]
     init: true
 
+  # Freiwillig: startet in Coolify den Deploy, sobald auf GitHub etwas Neues liegt (deploy.py). Ohne Token wartet er nur
+  deploy:
+    build: .
+    command: ["python", "deploy.py"]
+    restart: unless-stopped
+    environment:
+      # Aus Coolify: Keys & Tokens → API tokens, mit den Rechten read und deploy
+      DEPLOY_TOKEN: ${DEPLOY_TOKEN:-}
+      DEPLOY_REPOS: ${DEPLOY_REPOS:-WrobelXXL/my-home-api WrobelXXL/my-home-web}
+      DEPLOY_COOLIFY: ${DEPLOY_COOLIFY:-http://coolify:8080}
+    networks: [coolify]
+    healthcheck:
+      disable: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
+
 networks:
   # Dieses Netz legt Coolify selbst an. Darin finden sich Webseite und API über ihre Namen
   coolify:
