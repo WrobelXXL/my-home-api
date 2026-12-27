@@ -1,5 +1,5 @@
 services:
-  my-home-api:
+  api:
     build: .
     restart: unless-stopped
     environment:
@@ -22,7 +22,10 @@ services:
       LAENGENGRAD: ${LAENGENGRAD:-}
     # Kein offener Port: Nur die Webseite (Repo my-home-web) erreicht die API, als http://my-home-api:8000
     expose: ["8000"]
-    networks: [default, coolify]
+    networks:
+      default: {}
+      coolify:
+        aliases: [my-home-api]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
