@@ -47,8 +47,9 @@ def sauber(text):
     return None if t in UNBEKANNT else t
 
 
-def auto(leistung=None, status=None, anwesend=None, ladestand=None):
-    """leistung der Wallbox in kW, status = ihr Text, anwesend = Zustand eines Sensors für das Auto"""
+def auto(leistung=None, status=None, anwesend=None, ladestand=None, ohne_kabel_weg=False):
+    """leistung der Wallbox in kW, status = ihr Text, anwesend = Zustand eines Sensors für das Auto.
+    ohne_kabel_weg: Wer daheim immer ansteckt, kann "kein Kabel" als "weggefahren" werten"""
     status, anwesend = sauber(status), sauber(anwesend)
     if leistung is not None and leistung >= RUHE_KW:
         stecker = "laedt"
@@ -64,7 +65,7 @@ def auto(leistung=None, status=None, anwesend=None, ladestand=None):
     if stecker in ("laedt", "angesteckt"):
         da = True                                                         # am Kabel heißt: steht im Carport
     elif anwesend is None:
-        da = None
+        da = False if ohne_kabel_weg and stecker == "frei" else None
     else:
         try:
             da = float(anwesend) > 0                                      # z. B. die Anzahl Autos aus Frigate
@@ -98,8 +99,8 @@ def sonnenhoehe(breite, laenge, jetzt=None):
 # ---------- Alles zusammen ----------
 
 
-def haus(sonnen, ha, sonne):
-    """sonnen = Antwort der sonnenBatterie oder None, ha = Werte aus Home Assistant"""
+def haus(sonnen, fahrzeug, sonne, ohne_kabel_weg=False):
+    """sonnen = Antwort der sonnenBatterie oder None, fahrzeug = Werte von Wallbox und Auto, siehe auto()"""
     s = sonnen or {}
     netz = s.get("GridFeedIn_W")
     netz = kw(None if netz is None else -netz)                             # wir zählen Bezug positiv
@@ -110,5 +111,5 @@ def haus(sonnen, ha, sonne):
         "haushalt": {"kw": kw(s.get("Consumption_W"))},
         "netz": {"kw": netz, "zustand": richtung(netz, "bezug", "einspeisung")},
         "batterie": batterie(s.get("USOC"), kw(s.get("Pac_total_W"))),
-        "auto": auto(**ha),
+        "auto": auto(**fahrzeug, ohne_kabel_weg=ohne_kabel_weg),
     }

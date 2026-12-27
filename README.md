@@ -12,8 +12,11 @@ Alles wird nur gelesen, nichts geschaltet.
 | Name | Was | Nötig |
 |---|---|---|
 | `SONNEN_HOST` | IP-Adresse der sonnenBatterie | ja |
-| `HA_URL` | Adresse von Home Assistant, z. B. `http://192.168.1.10:8123` | für Wallbox und Auto |
-| `HA_TOKEN` | Home Assistant → Profil → Sicherheit → **Langlebige Zugriffstoken** | für Wallbox und Auto |
+| `SIGEN_HOST` | IP-Adresse des Wechselrichters von Sigenergy, für die Wallbox | freiwillig |
+| `SIGEN_WALLBOX_ID` | Geräte-ID der Wallbox. Leer = wird unter 1 bis 10 gesucht | freiwillig |
+| `OHNE_KABEL` | `weg`: ohne Kabel gilt das Auto als weggefahren | freiwillig |
+| `HA_URL` | Adresse von Home Assistant, z. B. `http://192.168.1.10:8123` | für die Sensoren darunter |
+| `HA_TOKEN` | Home Assistant → Profil → Sicherheit → **Langlebige Zugriffstoken** | für die Sensoren darunter |
 | `WALLBOX_LEISTUNG` | Sensor mit der Ladeleistung in W oder kW | freiwillig |
 | `WALLBOX_STATUS` | Sensor mit dem Zustand, z. B. `charging`, `connected`, `A`, `B`, `C` | freiwillig |
 | `AUTO_ANWESEND` | Sensor, der sagt, ob das Auto da ist | freiwillig |
@@ -22,16 +25,20 @@ Alles wird nur gelesen, nichts geschaltet.
 
 3. **Deploy**. Eine Domain braucht die API nicht, sie läuft auf Port 8091 (`API_PORT`).
 
-Die sonnenBatterie sollte im Router eine feste IP-Adresse haben. Die API hat keinen Login und gehört nur ins Heimnetz.
+Für die Wallbox muss in der mySigen-App **Modbus TCP Server** eingeschaltet sein (Einstellungen → Systemeinstellungen).
+Gelesen werden die AC-Wallbox und das DC-Lademodul.
+
+Batterie und Wechselrichter sollten im Router feste IP-Adressen haben. Die API hat keinen Login und gehört nur ins Heimnetz.
 
 ## Wann das Auto zu sehen ist
 
 - Es lädt oder ist angesteckt: Es steht da, mit Kabel.
 - `AUTO_ANWESEND` meldet `off`, `not_home` oder `0`: Es ist weg. Geeignet sind z. B. eine Frigate-Kamera, die Autos
   erkennt, oder ein Gerätetracker.
+- Kein Kabel und `OHNE_KABEL` ist `weg`: Es ist weg.
 - Nichts davon bekannt: Es steht da, ohne Kabel.
 
 ## Aufbau
 
-`logik.py` macht aus Messwerten das Bild · `quellen.py` fragt die Geräte ab · `main.py` Adressen und Einstellungen ·
+`logik.py` macht aus Messwerten das Bild · `quellen.py` und `sigen.py` fragen die Geräte ab · `main.py` Adressen und Einstellungen ·
 `python -m pytest` testet alles ohne echte Geräte

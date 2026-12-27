@@ -1,4 +1,4 @@
-"""Holt die Messwerte, nur lesend: die sonnenBatterie direkt, Wallbox und Auto aus Home Assistant."""
+"""Holt die Messwerte, nur lesend: die sonnenBatterie direkt, auf Wunsch weitere aus Home Assistant."""
 import asyncio, logging, time
 import httpx
 
@@ -23,8 +23,8 @@ class Quelle:
             if self.fehler:
                 log.info("%s antwortet wieder", self.name)
             self.fehler = None
-        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as e:
-            grund = f"HTTP {e.response.status_code}" if isinstance(e, httpx.HTTPStatusError) else type(e).__name__
+        except (httpx.HTTPError, OSError, EOFError, ValueError, KeyError, TypeError, AttributeError) as e:
+            grund = f"HTTP {e.response.status_code}" if isinstance(e, httpx.HTTPStatusError) else str(e) if type(e) is ValueError and str(e) else type(e).__name__
             if grund != self.fehler:                                      # nicht alle 5 Sekunden dieselbe Zeile
                 log.warning("%s antwortet nicht: %s", self.name, grund)
             self.fehler = grund

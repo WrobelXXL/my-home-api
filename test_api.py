@@ -1,5 +1,5 @@
 """python -m pytest   (braucht: pip install -r requirements.txt pytest)"""
-import http.server, json, os, threading, time
+import asyncio, http.server, json, os, struct, threading, time
 from datetime import datetime, timezone
 import pytest
 
@@ -38,7 +38,7 @@ ORT = f"127.0.0.1:{server.server_port}"
 os.environ.update(SONNEN_HOST=ORT, HA_URL=f"http://{ORT}/", HA_TOKEN="nur-ein-test", WALLBOX_LEISTUNG="sensor.wb",
                   WALLBOX_STATUS="sensor.wbs", AUTO_LADESTAND="sensor.soc", AUTO_ANWESEND="sensor.fehlt")
 
-import main, quellen                                                      # noqa: E402
+import main, quellen, sigen                                                      # noqa: E402
 from fastapi.testclient import TestClient                                 # noqa: E402
 from logik import auto, batterie, haus, sonnenhoehe                       # noqa: E402
 
@@ -102,6 +102,83 @@ def test_auto(leistung, status, anwesend, stecker, da):
     a = auto(leistung, status, anwesend)
     assert a["stecker"] == stecker and (a["da"] if a["da_bekannt"] else None) == da
     assert a["da"] == (da is not False)
+
+
+def test_ohne_kabel():
+    assert not auto(0, "A", ohne_kabel_weg=True)["da"] and auto(0, "B2", ohne_kabel_weg=True)["da"]
+    assert auto(0, "A", "home", ohne_kabel_weg=True)["da"] and auto(ohne_kabel_weg=True)["da"]
+
+
+class Modbus:
+    """Ersatz für den Wechselrichter: geraete = {ID: {Adresse: Register}}, alles andere lehnt er ab"""
+    def __init__(self, geraete, schweigt=False):
+        self.geraete, self.fragen, self.schweigt = geraete, [], schweigt
+
+    async def __aenter__(self):
+        self.server = await asyncio.start_server(self.antworte, "127.0.0.1", 0)
+        self.port = self.server.sockets[0].getsockname()[1]
+        return self
+
+    async def __aexit__(self, *_):
+        self.server.close()
+
+    async def antworte(self, r, w):
+        try:
+            while True:
+                nr, _, _, geraet, code, adresse, n = struct.unpack(">HHHBBHH", await r.readexactly(12))
+                self.fragen.append((geraet, code, adresse))
+                reg = self.geraete.get(geraet, {})
+                if all(a in reg for a in range(adresse, adresse + n)):
+                    d = bytes([geraet, code, n * 2]) + b"".join(reg[a].to_bytes(2) for a in range(adresse, adresse + n))
+                elif self.schweigt:
+                    continue
+                else:
+                    d = bytes([geraet, code | 0x80, 2])
+                w.write(struct.pack(">HHH", nr, 0, len(d)) + d)
+        except (EOFError, OSError):
+            pass
+        finally:
+            w.close()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("zustand,watt,stecker", [(5, 11040, "laedt"), (5, 0, "angesteckt"), (4, 0, "angesteckt"), (3, 0, "angesteckt"),
+                                                  (2, 0, "angesteckt"), (1, 0, "frei"), (0, 0, None), (7, 0, None)])
+async def test_ac_wallbox(zustand, watt, stecker):
+    async with Modbus({1: {30578: 1}, 3: {32000: zustand, 32001: 1, 32002: 2, 32003: watt >> 16, 32004: watt & 0xffff}}) as m:
+        hole = sigen.wallbox("127.0.0.1", port=m.port)
+        werte = await hole()
+        assert werte["leistung"] == watt / 1000 and auto(**werte)["stecker"] == stecker
+        m.fragen.clear()
+        await hole()
+        assert m.fragen == [(3, 4, 32000)]                                # gefunden: nur noch eine Frage, nur lesend
+
+
+@pytest.mark.anyio
+async def test_dc_modul():
+    reg = dict.fromkeys(range(31500, 31514), 0) | {31503: 9500, 31504: 573, 31513: 3}
+    async with Modbus({2: reg}) as m:
+        a = auto(**await sigen.wallbox("127.0.0.1", port=m.port)())
+        assert (a["stecker"], a["kw"], a["ladestand"], a["da"]) == ("laedt", 9.5, 57, True)
+        reg.update({31503: 0, 31504: 0, 31513: 0})
+        a = auto(**await sigen.wallbox("127.0.0.1", 2, m.port)())
+        assert (a["stecker"], a["ladestand"], a["da_bekannt"]) == ("frei", None, False)
+
+
+@pytest.mark.anyio
+async def test_wallbox_fehlt():
+    async with Modbus({}) as m:
+        q = quellen.Quelle("Test", sigen.wallbox("127.0.0.1", port=m.port), {}, 5)
+        await q.einmal()
+        assert q.wert == {} and q.fehler == "keine Wallbox gefunden"
+    async with Modbus({4: {32000: 4, 32001: 0, 32002: 0, 32003: 0, 32004: 0}}, schweigt=True) as m:
+        assert (await sigen.wallbox("127.0.0.1", port=m.port, frist=.1)())["status"] == "connected"
+        q = quellen.Quelle("Test", sigen.wallbox("127.0.0.1", 9, m.port, .1), {}, 5)
+        await q.einmal()
+        assert q.wert == {} and q.fehler == "Modbus antwortet nicht"
+    q = quellen.Quelle("Test", sigen.wallbox("127.0.0.1", port=1), {}, 5)
+    await q.einmal()
+    assert q.wert == {} and q.fehler.startswith("nicht erreichbar")
 
 
 def test_sonne():

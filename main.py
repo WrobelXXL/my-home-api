@@ -8,6 +8,7 @@ import httpx
 from fastapi import FastAPI, Response
 from logik import haus, sonnenhoehe
 from quellen import Quelle, home_assistant, sonnen
+from sigen import wallbox
 
 
 def wert(name, sonst=""):
@@ -33,6 +34,12 @@ if wert("HA_URL") and wert("HA_TOKEN") and any(SENSOREN.values()):
     ha = Quelle("Home Assistant", home_assistant(client, wert("HA_URL"), wert("HA_TOKEN"), SENSOREN), {}, pause=5)
     quellen.append(ha)
 
+sigen = None
+if wert("SIGEN_HOST"):
+    sigen = Quelle("Die Wallbox", wallbox(wert("SIGEN_HOST"), int(wert("SIGEN_WALLBOX_ID", "0")), int(wert("SIGEN_PORT", "502"))), {}, pause=5)
+    quellen.append(sigen)
+OHNE_KABEL_WEG = wert("OHNE_KABEL", "da").lower() == "weg"
+
 
 @asynccontextmanager
 async def leben(_):
@@ -49,4 +56,6 @@ app = FastAPI(lifespan=leben, docs_url=None, redoc_url=None, openapi_url=None)
 @app.get("/api/haus")
 async def lies(antwort: Response):
     antwort.headers["Cache-Control"] = "no-store"
-    return haus(batterie.wert, ha.wert if ha else {}, sonnenhoehe(BREITE, LAENGE))
+    fahrzeug = dict(ha.wert if ha else {})
+    fahrzeug.update({k: v for k, v in (sigen.wert if sigen else {}).items() if v is not None})    # direkt gelesen geht vor
+    return haus(batterie.wert, fahrzeug, sonnenhoehe(BREITE, LAENGE), OHNE_KABEL_WEG)
