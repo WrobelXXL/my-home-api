@@ -7,6 +7,7 @@ SONNEN = {"Production_W": 5200, "Consumption_W": 900, "GridFeedIn_W": 1300, "Pac
 ZUSTAENDE = {
     "sensor.wb": {"state": "11000", "attributes": {"unit_of_measurement": "W"}},
     "sensor.wbs": {"state": "charging", "attributes": {}},
+    "weather.haus": {"state": "Lightning-Rainy", "attributes": {}},
     "sensor.soc": {"state": "57.4", "attributes": {}},
 }
 kaputt = threading.Event()
@@ -36,11 +37,12 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ersatz)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 ORT = f"127.0.0.1:{server.server_port}"
 os.environ.update(SONNEN_HOST=ORT, HA_URL=f"http://{ORT}/", HA_TOKEN="nur-ein-test", WALLBOX_LEISTUNG="sensor.wb",
-                  WALLBOX_STATUS="sensor.wbs", AUTO_LADESTAND="sensor.soc", AUTO_ANWESEND="sensor.fehlt")
+                  WALLBOX_STATUS="sensor.wbs", AUTO_LADESTAND="sensor.soc", AUTO_ANWESEND="sensor.fehlt",
+                  WETTER="weather.haus")
 
 import main, quellen, sigen                                                      # noqa: E402
 from fastapi.testclient import TestClient                                 # noqa: E402
-from logik import auto, batterie, haus, sonnenhoehe                       # noqa: E402
+from logik import auto, batterie, haus, sonnenhoehe, sonnenstand                       # noqa: E402
 
 
 def test_ganzer_weg():
@@ -55,6 +57,7 @@ def test_ganzer_weg():
         assert d["netz"] == {"kw": -1.3, "zustand": "einspeisung"}
         assert d["batterie"] == {"prozent": 64, "kw": -3.0, "zustand": "laedt", "balken": 4, "balken_max": 5, "leer": False}
         assert d["auto"] == {"da": True, "da_bekannt": True, "stecker": "laedt", "kw": 11.0, "ladestand": 57}
+        assert d["wetter"] == "lightning-rainy" and d["steigt"] in (True, False)
 
 
 @pytest.mark.anyio
@@ -187,3 +190,12 @@ def test_sonne():
     assert um(2026, 6, 21, 11, 20) == pytest.approx(62.2, abs=0.5)        # höchster Stand im Sommer
     assert um(2026, 12, 21, 11, 16) == pytest.approx(15.4, abs=0.5)       # und im Winter
     assert um(2026, 12, 21, 23, 0) < -50
+
+
+@pytest.mark.parametrize("stunde, steigt", [(7, True), (10, True), (13, False), (18, False), (23, False), (2, True)])
+def test_morgen_oder_abend(stunde, steigt):
+    assert sonnenstand(51.2, 10.4, datetime(2026, 6, 21, stunde, tzinfo=timezone.utc))[1] is steigt
+
+
+def test_ohne_wetter():
+    assert haus(None, {}, 5)["wetter"] is None and haus(None, {}, 5, wetter="unavailable")["wetter"] is None

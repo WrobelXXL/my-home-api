@@ -46,7 +46,7 @@ def sonnen(client, host):
 
 
 def home_assistant(client, url, token, sensoren):
-    """sensoren = {"leistung": "sensor.…", "status": …, "anwesend": …, "ladestand": …}, leere werden ausgelassen"""
+    """sensoren = {"leistung": "sensor.…", "status": …, "anwesend": …, "ladestand": …, "wetter": …}, leere werden ausgelassen"""
     async def einer(art, name):
         r = await client.get(f"{url.rstrip('/')}/api/states/{name}", headers={"Authorization": f"Bearer {token}"})
         if r.status_code == 404:
@@ -55,7 +55,7 @@ def home_assistant(client, url, token, sensoren):
             return art, None
         r.raise_for_status()
         d = r.json()
-        if art in ("status", "anwesend"):
+        if art in ("status", "anwesend", "wetter"):
             return art, d["state"]
         try:
             zahl = float(d["state"])

@@ -17,6 +17,8 @@ services:
       WALLBOX_STATUS: ${WALLBOX_STATUS:-}
       AUTO_ANWESEND: ${AUTO_ANWESEND:-}
       AUTO_LADESTAND: ${AUTO_LADESTAND:-}
+      # Freiwillig: Wetter-Entität, z. B. weather.forecast_home. Die Karte in Home Assistant braucht das nicht
+      WETTER: ${WETTER:-}
       # Für Tag und Nacht. Ohne Angabe gilt die Mitte Deutschlands, das reicht meist
       BREITENGRAD: ${BREITENGRAD:-}
       LAENGENGRAD: ${LAENGENGRAD:-}

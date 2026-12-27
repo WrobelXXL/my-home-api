@@ -1,6 +1,6 @@
 """Aus Messwerten wird das Bild vom Haus. Hier steht die ganze Logik, ohne Netzwerk und gut zu testen."""
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 RUHE_KW = 0.05                # darunter gilt eine Leistung als "aus"
 BALKEN = 5
@@ -96,17 +96,27 @@ def sonnenhoehe(breite, laenge, jetzt=None):
     return round(math.degrees(math.asin(math.sin(b) * math.sin(dekl) + math.cos(b) * math.cos(dekl) * math.cos(stunde))), 1)
 
 
+def sonnenstand(breite, laenge, jetzt=None):
+    """Höhe der Sonne und ob sie gerade steigt, also ob es Morgen oder Abend ist"""
+    jetzt = jetzt or datetime.now(timezone.utc)
+    hoehe = sonnenhoehe(breite, laenge, jetzt)
+    return hoehe, sonnenhoehe(breite, laenge, jetzt + timedelta(minutes=20)) > hoehe
+
+
 # ---------- Alles zusammen ----------
 
 
-def haus(sonnen, fahrzeug, sonne, ohne_kabel_weg=False):
-    """sonnen = Antwort der sonnenBatterie oder None, fahrzeug = Werte von Wallbox und Auto, siehe auto()"""
+def haus(sonnen, fahrzeug, sonne, ohne_kabel_weg=False, steigt=None, wetter=None):
+    """sonnen = Antwort der sonnenBatterie oder None, fahrzeug = Werte von Wallbox und Auto, siehe auto(),
+    wetter = Zustand einer Wetter-Entität aus Home Assistant, z. B. rainy"""
     s = sonnen or {}
     netz = s.get("GridFeedIn_W")
     netz = kw(None if netz is None else -netz)                             # wir zählen Bezug positiv
     return {
         "verbunden": sonnen is not None,
         "sonne": sonne,
+        "steigt": steigt,
+        "wetter": sauber(wetter),
         "solar": {"kw": None if s.get("Production_W") is None else max(0.0, kw(s["Production_W"]))},
         "haushalt": {"kw": kw(s.get("Consumption_W"))},
         "netz": {"kw": netz, "zustand": richtung(netz, "bezug", "einspeisung")},

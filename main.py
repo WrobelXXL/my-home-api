@@ -1,12 +1,12 @@
 """API für das Haus: holt die Messwerte und sagt der Webseite, was sie zeigen soll.
 
-  GET /api/haus   Solar, Haushalt, Netz, Batterie, Auto und Sonnenstand
+  GET /api/haus   Solar, Haushalt, Netz, Batterie, Auto, Sonnenstand und Wetter
 """
 import asyncio, os
 from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI, Response
-from logik import haus, sonnenhoehe
+from logik import haus, sonnenstand
 from quellen import Quelle, home_assistant, sonnen
 from sigen import wallbox
 
@@ -24,6 +24,7 @@ SENSOREN = {
     "status": wert("WALLBOX_STATUS"),
     "anwesend": wert("AUTO_ANWESEND"),
     "ladestand": wert("AUTO_LADESTAND"),
+    "wetter": wert("WETTER"),
 }
 
 client = httpx.AsyncClient(timeout=4, trust_env=False)
@@ -58,4 +59,6 @@ async def lies(antwort: Response):
     antwort.headers["Cache-Control"] = "no-store"
     fahrzeug = dict(ha.wert if ha else {})
     fahrzeug.update({k: v for k, v in (sigen.wert if sigen else {}).items() if v is not None})    # direkt gelesen geht vor
-    return haus(batterie.wert, fahrzeug, sonnenhoehe(BREITE, LAENGE), OHNE_KABEL_WEG)
+    wetter = fahrzeug.pop("wetter", None)
+    sonne, steigt = sonnenstand(BREITE, LAENGE)
+    return haus(batterie.wert, fahrzeug, sonne, OHNE_KABEL_WEG, steigt, wetter)

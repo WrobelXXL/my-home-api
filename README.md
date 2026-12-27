@@ -21,6 +21,7 @@ Alles wird nur gelesen, nichts geschaltet.
 | `WALLBOX_STATUS` | Sensor mit dem Zustand, z. B. `charging`, `connected`, `A`, `B`, `C` | freiwillig |
 | `AUTO_ANWESEND` | Sensor, der sagt, ob das Auto da ist | freiwillig |
 | `AUTO_LADESTAND` | Sensor mit dem Akkustand des Autos in Prozent | freiwillig |
+| `WETTER` | Wetter-Entität, z. B. `weather.forecast_home`. Nur für die eigene Seite, die Karte kennt das Wetter schon | freiwillig |
 | `BREITENGRAD`, `LAENGENGRAD` | Wohnort, für Tag und Nacht | freiwillig |
 
 3. **Deploy**. Eine Domain braucht die API nicht: Die Webseite findet sie im Netz von Coolify als `http://my-home-api:8000`.
