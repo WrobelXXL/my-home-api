@@ -1,0 +1,24 @@
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      # IP-Adresse der sonnenBatterie im Heimnetz. Liefert Solar, Haushalt, Netz und Batterie
+      SONNEN_HOST: ${SONNEN_HOST:?Bitte in Coolify eintragen}
+      # Freiwillig: Wallbox und Auto aus Home Assistant. Ohne diese Werte steht das Auto immer da
+      HA_URL: ${HA_URL:-}
+      HA_TOKEN: ${HA_TOKEN:-}
+      WALLBOX_LEISTUNG: ${WALLBOX_LEISTUNG:-}
+      WALLBOX_STATUS: ${WALLBOX_STATUS:-}
+      AUTO_ANWESEND: ${AUTO_ANWESEND:-}
+      AUTO_LADESTAND: ${AUTO_LADESTAND:-}
+      # Für Tag und Nacht. Ohne Angabe gilt die Mitte Deutschlands, das reicht meist
+      BREITENGRAD: ${BREITENGRAD:-}
+      LAENGENGRAD: ${LAENGENGRAD:-}
+    ports:
+      # Hierüber erreicht die Webseite (Repo my-home-web) die API
+      - "${API_PORT:-8091}:8000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    init: true
