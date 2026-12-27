@@ -1,5 +1,5 @@
 services:
-  api:
+  my-home-api:
     build: .
     restart: unless-stopped
     environment:
@@ -20,10 +20,15 @@ services:
       # Für Tag und Nacht. Ohne Angabe gilt die Mitte Deutschlands, das reicht meist
       BREITENGRAD: ${BREITENGRAD:-}
       LAENGENGRAD: ${LAENGENGRAD:-}
-    ports:
-      # Hierüber erreicht die Webseite (Repo my-home-web) die API
-      - "${API_PORT:-8091}:8000"
+    # Kein offener Port: Nur die Webseite (Repo my-home-web) erreicht die API, als http://my-home-api:8000
+    expose: ["8000"]
+    networks: [default, coolify]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     init: true
+
+networks:
+  # Dieses Netz legt Coolify selbst an. Darin finden sich Webseite und API über ihre Namen
+  coolify:
+    external: true

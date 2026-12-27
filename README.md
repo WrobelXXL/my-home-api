@@ -23,7 +23,7 @@ Alles wird nur gelesen, nichts geschaltet.
 | `AUTO_LADESTAND` | Sensor mit dem Akkustand des Autos in Prozent | freiwillig |
 | `BREITENGRAD`, `LAENGENGRAD` | Wohnort, für Tag und Nacht | freiwillig |
 
-3. **Deploy**. Eine Domain braucht die API nicht, sie läuft auf Port 8091 (`API_PORT`).
+3. **Deploy**. Eine Domain braucht die API nicht: Die Webseite findet sie im Netz von Coolify als `http://my-home-api:8000`.
 
 Für die Wallbox muss in der mySigen-App **Modbus TCP Server** eingeschaltet sein (Einstellungen → Systemeinstellungen).
 Gelesen werden die AC-Wallbox und das DC-Lademodul.
