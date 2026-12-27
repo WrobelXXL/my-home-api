@@ -41,7 +41,9 @@ def sonnen(client, host):
         r.raise_for_status()
         d = r.json()
         # Nur Zahlen durchlassen, alles andere wäre später ein Rätsel
-        return {k: float(d[k]) for k in ("Production_W", "Consumption_W", "GridFeedIn_W", "Pac_total_W", "USOC")}
+        werte = {k: float(d[k]) for k in ("Production_W", "Consumption_W", "GridFeedIn_W", "Pac_total_W", "USOC")}
+        werte.update({k: float(d[k]) for k in ("RSOC", "RemainingCapacity_Wh", "Uac", "Fac") if isinstance(d.get(k), (int, float))})
+        return werte | {"SystemStatus": str(d.get("SystemStatus") or "")}
     return hole
 
 

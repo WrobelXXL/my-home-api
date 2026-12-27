@@ -33,6 +33,17 @@ def batterie(prozent, leistung):
     }
 
 
+def speicher(s):
+    """Inhalt und Größe der Batterie in kWh, dazu wie viele Stunden sie noch lädt oder reicht"""
+    inhalt, stand, leistung = s.get("RemainingCapacity_Wh"), s.get("RSOC"), kw(s.get("Pac_total_W"))
+    if inhalt is None or not stand or stand < 3:                          # aus fast nichts lässt sich nichts hochrechnen
+        return {"inhalt_kwh": kw(inhalt), "groesse_kwh": None, "stunden": None}
+    groesse, prozent, stunden = inhalt / stand / 10, s.get("USOC"), None
+    if prozent is not None and leistung is not None and abs(leistung) >= 0.1:
+        stunden = groesse * (prozent if leistung > 0 else 100 - prozent) / 100 / abs(leistung)
+    return {"inhalt_kwh": kw(inhalt), "groesse_kwh": round(groesse, 1), "stunden": None if not stunden or stunden > 48 else round(stunden, 1)}
+
+
 # ---------- Auto und Wallbox ----------
 
 UNBEKANNT = {"", "unknown", "unavailable", "none"}
@@ -120,6 +131,8 @@ def haus(sonnen, fahrzeug, sonne, ohne_kabel_weg=False, steigt=None, wetter=None
         "solar": {"kw": None if s.get("Production_W") is None else max(0.0, kw(s["Production_W"]))},
         "haushalt": {"kw": kw(s.get("Consumption_W"))},
         "netz": {"kw": netz, "zustand": richtung(netz, "bezug", "einspeisung")},
-        "batterie": batterie(s.get("USOC"), kw(s.get("Pac_total_W"))),
+        "batterie": batterie(s.get("USOC"), kw(s.get("Pac_total_W"))) | speicher(s),
+        "technik": {"volt": s.get("Uac"), "hertz": None if s.get("Fac") is None else round(s["Fac"], 2),
+                    "am_netz": s["SystemStatus"].lower() == "ongrid" if s.get("SystemStatus") else None},
         "auto": auto(**fahrzeug, ohne_kabel_weg=ohne_kabel_weg),
     }

@@ -23,6 +23,7 @@ Alles wird nur gelesen, nichts geschaltet.
 | `AUTO_LADESTAND` | Sensor mit dem Akkustand des Autos in Prozent | freiwillig |
 | `WETTER` | Wetter-Entität, z. B. `weather.forecast_home`. Nur für die eigene Seite, die Karte kennt das Wetter schon | freiwillig |
 | `BREITENGRAD`, `LAENGENGRAD` | Wohnort, für Tag und Nacht | freiwillig |
+| `ZEITZONE` | Wann ein Tag in den Statistiken anfängt, sonst `Europe/Berlin` | freiwillig |
 
 3. **Deploy**. Eine Domain braucht die API nicht: Die Webseite findet sie im Netz von Coolify als `http://my-home-api:8000`.
 
@@ -30,6 +31,11 @@ Für die Wallbox muss in der mySigen-App **Modbus TCP Server** eingeschaltet sei
 Gelesen werden die AC-Wallbox und das DC-Lademodul.
 
 Batterie und Wechselrichter sollten im Router feste IP-Adressen haben. Die API hat keinen Login und gehört nur ins Heimnetz.
+
+## Statistiken
+
+Die API merkt sich alle fünf Minuten die Mittelwerte, im Docker-Volume `verlauf`, gut zwei Jahre lang. Sie fangen mit dem
+ersten Deploy an, ältere Werte gibt die Batterie ohne Anmeldung nicht her.
 
 ## Neue Versionen von selbst holen
 
@@ -53,5 +59,5 @@ Scheitert ein Deploy, versucht er es erst beim nächsten Push wieder. Der Token 
 
 ## Aufbau
 
-`logik.py` macht aus Messwerten das Bild · `quellen.py` und `sigen.py` fragen die Geräte ab · `main.py` Adressen und Einstellungen · `deploy.py` holt neue Versionen ·
+`logik.py` macht aus Messwerten das Bild · `quellen.py` und `sigen.py` fragen die Geräte ab · `verlauf.py` merkt sich Werte für die Statistiken · `main.py` Adressen und Einstellungen · `deploy.py` holt neue Versionen ·
 `python -m pytest` testet alles ohne echte Geräte

@@ -22,6 +22,10 @@ services:
       # Für Tag und Nacht. Ohne Angabe gilt die Mitte Deutschlands, das reicht meist
       BREITENGRAD: ${BREITENGRAD:-}
       LAENGENGRAD: ${LAENGENGRAD:-}
+      ZEITZONE: ${ZEITZONE:-Europe/Berlin}
+    volumes:
+      # Verlauf für die Statistiken, bleibt bei neuen Versionen erhalten
+      - verlauf:/daten
     # Kein offener Port: Nur die Webseite (Repo my-home-web) erreicht die API, als http://my-home-api:8000
     expose: ["8000"]
     networks:
@@ -50,6 +54,9 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     init: true
+
+volumes:
+  verlauf:
 
 networks:
   # Dieses Netz legt Coolify selbst an. Darin finden sich Webseite und API über ihre Namen

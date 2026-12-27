@@ -1,14 +1,18 @@
 """API für das Haus: holt die Messwerte und sagt der Webseite, was sie zeigen soll.
 
-  GET /api/haus   Solar, Haushalt, Netz, Batterie, Auto, Sonnenstand und Wetter
+  GET /api/haus                         Solar, Haushalt, Netz, Batterie, Auto, Technik, Sonnenstand und Wetter
+  GET /api/verlauf?zeitraum=tag         heute alle fünf Minuten in kW, mit woche oder monat die Summen je Tag in kWh
 """
 import asyncio, os
 from contextlib import asynccontextmanager
+from typing import Literal
+from zoneinfo import ZoneInfo
 import httpx
 from fastapi import FastAPI, Response
 from logik import haus, sonnenstand
 from quellen import Quelle, home_assistant, sonnen
 from sigen import wallbox
+from verlauf import Verlauf
 
 
 def wert(name, sonst=""):
@@ -40,14 +44,24 @@ if wert("SIGEN_HOST"):
     sigen = Quelle("Die Wallbox", wallbox(wert("SIGEN_HOST"), int(wert("SIGEN_WALLBOX_ID", "0")), int(wert("SIGEN_PORT", "502"))), {}, pause=5)
     quellen.append(sigen)
 OHNE_KABEL_WEG = wert("OHNE_KABEL", "da").lower() == "weg"
+verlauf = Verlauf(wert("VERLAUF_DATEI", "/daten/verlauf.db"), ZoneInfo(wert("ZEITZONE", "Europe/Berlin")))
+
+
+def stand():
+    fahrzeug = dict(ha.wert if ha else {})
+    fahrzeug.update({k: v for k, v in (sigen.wert if sigen else {}).items() if v is not None})    # direkt gelesen geht vor
+    wetter = fahrzeug.pop("wetter", None)
+    sonne, steigt = sonnenstand(BREITE, LAENGE)
+    return haus(batterie.wert, fahrzeug, sonne, OHNE_KABEL_WEG, steigt, wetter)
 
 
 @asynccontextmanager
 async def leben(_):
-    aufgaben = [asyncio.create_task(q.laufe()) for q in quellen]
+    aufgaben = [asyncio.create_task(q.laufe()) for q in quellen] + [asyncio.create_task(verlauf.laufe(stand))]
     yield
     for a in aufgaben:
         a.cancel()
+    verlauf.schreibe()                                                    # beim Neustart geht so nichts verloren
     await client.aclose()
 
 
@@ -57,8 +71,10 @@ app = FastAPI(lifespan=leben, docs_url=None, redoc_url=None, openapi_url=None)
 @app.get("/api/haus")
 async def lies(antwort: Response):
     antwort.headers["Cache-Control"] = "no-store"
-    fahrzeug = dict(ha.wert if ha else {})
-    fahrzeug.update({k: v for k, v in (sigen.wert if sigen else {}).items() if v is not None})    # direkt gelesen geht vor
-    wetter = fahrzeug.pop("wetter", None)
-    sonne, steigt = sonnenstand(BREITE, LAENGE)
-    return haus(batterie.wert, fahrzeug, sonne, OHNE_KABEL_WEG, steigt, wetter)
+    return stand()
+
+
+@app.get("/api/verlauf")
+def lies_verlauf(antwort: Response, zeitraum: Literal["tag", "woche", "monat"] = "tag"):
+    antwort.headers["Cache-Control"] = "no-store"
+    return verlauf.lies(zeitraum)

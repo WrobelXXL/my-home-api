@@ -1,9 +1,10 @@
 """python -m pytest   (braucht: pip install -r requirements.txt pytest)"""
-import asyncio, http.server, json, os, struct, threading, time
+import asyncio, http.server, json, os, struct, tempfile, threading, time
 from datetime import datetime, timezone
 import pytest
 
-SONNEN = {"Production_W": 5200, "Consumption_W": 900, "GridFeedIn_W": 1300, "Pac_total_W": -3000, "USOC": 64, "IP": "x"}
+SONNEN = {"Production_W": 5200, "Consumption_W": 900, "GridFeedIn_W": 1300, "Pac_total_W": -3000, "USOC": 64, "IP": "x",
+          "RSOC": 66, "RemainingCapacity_Wh": 6600, "Uac": 236.0, "Fac": 49.978, "SystemStatus": "OnGrid"}
 ZUSTAENDE = {
     "sensor.wb": {"state": "11000", "attributes": {"unit_of_measurement": "W"}},
     "sensor.wbs": {"state": "charging", "attributes": {}},
@@ -36,7 +37,7 @@ class Ersatz(http.server.BaseHTTPRequestHandler):
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ersatz)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 ORT = f"127.0.0.1:{server.server_port}"
-os.environ.update(SONNEN_HOST=ORT, HA_URL=f"http://{ORT}/", HA_TOKEN="nur-ein-test", WALLBOX_LEISTUNG="sensor.wb",
+os.environ.update(VERLAUF_DATEI=os.path.join(tempfile.mkdtemp(), "daten", "verlauf.db"), SONNEN_HOST=ORT, HA_URL=f"http://{ORT}/", HA_TOKEN="nur-ein-test", WALLBOX_LEISTUNG="sensor.wb",
                   WALLBOX_STATUS="sensor.wbs", AUTO_LADESTAND="sensor.soc", AUTO_ANWESEND="sensor.fehlt",
                   WETTER="weather.haus")
 
@@ -55,7 +56,10 @@ def test_ganzer_weg():
             time.sleep(0.1)
         assert d["solar"] == {"kw": 5.2} and d["haushalt"] == {"kw": 0.9}
         assert d["netz"] == {"kw": -1.3, "zustand": "einspeisung"}
-        assert d["batterie"] == {"prozent": 64, "kw": -3.0, "zustand": "laedt", "balken": 4, "balken_max": 5, "leer": False}
+        assert d["batterie"] == {"prozent": 64, "kw": -3.0, "zustand": "laedt", "balken": 4, "balken_max": 5, "leer": False,
+                                 "inhalt_kwh": 6.6, "groesse_kwh": 10.0, "stunden": 1.2}
+        assert d["technik"] == {"volt": 236.0, "hertz": 49.98, "am_netz": True}
+        assert c.get("/api/verlauf?zeitraum=jahr").status_code == 422 and c.get("/api/verlauf").json()["zeitraum"] == "tag"
         assert d["auto"] == {"da": True, "da_bekannt": True, "stecker": "laedt", "kw": 11.0, "ladestand": 57}
         assert d["wetter"] == "lightning-rainy" and d["steigt"] in (True, False)
 
