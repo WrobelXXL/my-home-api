@@ -16,6 +16,10 @@ class Fehler(Exception):
     pass
 
 
+class Verweigert(Fehler):
+    pass
+
+
 def lies(client, wer, *anfrage, **mehr):
     try:
         r = client.request(*anfrage, **mehr)
@@ -24,7 +28,7 @@ def lies(client, wer, *anfrage, **mehr):
     if r.status_code == 401 and wer == "Coolify":
         raise Fehler("Coolify lehnt DEPLOY_TOKEN ab")
     if r.status_code == 403 and wer == "Coolify":
-        raise Fehler("Coolify verweigert den Zugriff: API einschalten und dem Token read und deploy erlauben")
+        raise Verweigert("Coolify verweigert den Zugriff: API einschalten und dem Token read und deploy erlauben")
     if r.status_code != 200:
         raise Fehler(f"{wer} antwortet mit HTTP {r.status_code}")
     return r
@@ -69,7 +73,11 @@ class Waechter:
         if alt == stand and time.monotonic() - wann < NOCHMAL:
             return
         self.gestartet[app["uuid"]] = stand, time.monotonic()
-        antwort = self.api("POST", "deploy", json={"uuid": app["uuid"]})
+        try:
+            antwort = self.api("POST", "deploy", json={"uuid": app["uuid"]})
+        except Verweigert:                                               # lesen ging eben noch, es liegt also am Recht. Nächste Runde wieder
+            del self.gestartet[app["uuid"]]
+            raise Fehler(f"{name}: neuer Stand {stand[:7]} wartet, dem Token fehlt in Coolify das Recht deploy") from None
         log.info("%s: neuer Stand %s, %s", name, stand[:7], "; ".join(d.get("message", "") for d in antwort.get("deployments", [])))
 
     def melde(self, wo, text):

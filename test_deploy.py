@@ -10,6 +10,7 @@ class Welt:
     """Nachbau von Coolify und GitHub"""
     def __init__(self):
         self.stand, self.liste, self.gestartet, self.code = {"ich/api": A, "ich/web": A}, {"u1": [], "u2": []}, [], 200
+        self.darf = True
         self.apps = [{"uuid": "u1", "git_repository": "https://github.com/Ich/api", "git_branch": "main"},
                      {"uuid": "u2", "git_repository": "Ich/web.git", "git_branch": "main"},
                      {"uuid": "u3", "git_repository": "ich/fremd", "git_branch": "main"}, {"uuid": "u4", "git_repository": None}]
@@ -29,6 +30,8 @@ class Welt:
             l = self.liste[p.split("/")[-1]]
             return httpx.Response(200, json={"count": len(l), "deployments": l})
         assert (q.method, p) == ("POST", "/api/v1/deploy")
+        if not self.darf:
+            return httpx.Response(403)
         u = json.loads(q.content)["uuid"]
         self.gestartet.append(u)
         return httpx.Response(200, json={"deployments": [{"message": "queued", "resource_uuid": u}]})
@@ -89,6 +92,16 @@ def test_fehler_nur_einmal(welt, caplog, code, text):
     welt.code, welt.liste = 200, {"u1": [d(A)], "u2": [d(A)]}
     welt.w.runde()
     assert "Coolify geht wieder" in caplog.text and welt.gestartet == []
+
+
+def test_token_darf_nur_lesen(welt, caplog):
+    caplog.set_level(logging.INFO)
+    welt.darf, welt.liste["u2"] = False, [d(A)]
+    welt.w.runde(); welt.w.runde()
+    assert caplog.text.count("fehlt in Coolify das Recht deploy") == 1 and "geht wieder" not in caplog.text
+    welt.darf = True
+    welt.w.runde()                                                        # sofort, nicht erst nach einer halben Stunde
+    assert welt.gestartet == ["u1"]
 
 
 def test_ein_kaputtes_repo_stoert_nicht(welt, caplog):

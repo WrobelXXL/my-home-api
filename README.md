@@ -45,7 +45,7 @@ GitHub erreicht ein Coolify im Heimnetz nicht, deshalb wirkt dort „Auto Deploy
 Minuten bei GitHub nach und startet den Deploy selbst:
 
 1. Coolify → **Settings** → **Advanced** → **API Access** einschalten.
-2. **Keys & Tokens** → **API tokens** → Token mit den Rechten **read** und **deploy** anlegen.
+2. **Keys & Tokens** → **API tokens** → Token anlegen und **beide** Rechte ankreuzen, **read** und **deploy**.
 3. Ihn hier als `DEPLOY_TOKEN` eintragen und ein letztes Mal von Hand deployen.
 
 Beobachtet werden `my-home-api` und `my-home-web`. Andere kommen in `DEPLOY_REPOS`, als `Name/Repo` mit Leerzeichen getrennt.
