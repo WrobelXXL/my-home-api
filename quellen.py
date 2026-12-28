@@ -7,13 +7,13 @@ HALTBAR = 60                  # so viele Sekunden gilt der letzte Wert noch, wen
 
 
 class Quelle:
-    def __init__(self, name, hole, leer, pause):
-        self.name, self.hole, self.leer, self.pause = name, hole, leer, pause
+    def __init__(self, name, hole, leer, pause, haltbar=HALTBAR):
+        self.name, self.hole, self.leer, self.pause, self.haltbar = name, hole, leer, pause, haltbar
         self.letzter, self.zeit, self.fehler = leer, None, None
 
     @property
     def wert(self):
-        frisch = self.zeit is not None and time.monotonic() - self.zeit < HALTBAR
+        frisch = self.zeit is not None and time.monotonic() - self.zeit < self.haltbar
         return self.letzter if frisch else self.leer
 
     async def einmal(self):
@@ -43,7 +43,16 @@ def sonnen(client, host):
         # Nur Zahlen durchlassen, alles andere wäre später ein Rätsel
         werte = {k: float(d[k]) for k in ("Production_W", "Consumption_W", "GridFeedIn_W", "Pac_total_W", "USOC")}
         werte.update({k: float(d[k]) for k in ("RSOC", "RemainingCapacity_Wh", "Uac", "Fac") if isinstance(d.get(k), (int, float))})
-        return werte | {"SystemStatus": str(d.get("SystemStatus") or "")}
+        return werte | {"SystemStatus": str(d.get("SystemStatus") or ""), "OperatingMode": str(d.get("OperatingMode") or "")}
+    return hole
+
+
+def sonnen_batterie(client, host, token):
+    """Die Ladezyklen verrät die Batterie nur mit ihrem API-Token"""
+    async def hole():
+        r = await client.get(f"http://{host}/api/v2/battery", headers={"Auth-Token": token})
+        r.raise_for_status()
+        return {"zyklen": int(float(r.json()["cyclecount"]))}
     return hole
 
 

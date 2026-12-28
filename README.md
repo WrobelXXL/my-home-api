@@ -12,6 +12,7 @@ Alles wird nur gelesen, nichts geschaltet.
 | Name | Was | Nötig |
 |---|---|---|
 | `SONNEN_HOST` | IP-Adresse der sonnenBatterie | ja |
+| `SONNEN_TOKEN` | Auth-Token der sonnenBatterie, zeigt die Ladezyklen immer aktuell | freiwillig |
 | `SIGEN_HOST` | IP-Adresse des Wechselrichters von Sigenergy, für die Wallbox | freiwillig |
 | `SIGEN_WALLBOX_ID` | Geräte-ID der Wallbox. Leer = wird unter 1 bis 10 gesucht | freiwillig |
 | `OHNE_KABEL` | `weg`: ohne Kabel gilt das Auto als weggefahren | freiwillig |
@@ -34,8 +35,9 @@ Batterie und Wechselrichter sollten im Router feste IP-Adressen haben. Die API h
 
 ## Statistiken
 
-Die API merkt sich alle fünf Minuten die Mittelwerte, im Docker-Volume `verlauf`, gut zwei Jahre lang. Sie fangen mit dem
-ersten Deploy an, ältere Werte gibt die Batterie ohne Anmeldung nicht her.
+Die API merkt sich alle fünf Minuten die Mittelwerte, im Docker-Volume `verlauf`, zehn Jahre lang (etwa 20 MB im
+Jahr). Sie fangen mit dem ersten Deploy an, die Batterie selbst merkt sich keine älteren Werte. Zu sehen sind Tag, Woche, Monat
+und Jahr, auch zurückgeblättert: Erzeugung, Verbrauch, Direktverbrauch, Netz, Batterie und Ladestand.
 
 ## Neue Versionen von selbst holen
 

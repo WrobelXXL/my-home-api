@@ -5,6 +5,8 @@ services:
     environment:
       # IP-Adresse der sonnenBatterie im Heimnetz. Liefert Solar, Haushalt, Netz und Batterie
       SONNEN_HOST: ${SONNEN_HOST:?Bitte in Coolify eintragen}
+      # Freiwillig: API-Token der Batterie, steht in ihrer Weboberfläche unter "Software-Integration". Damit gibt es die Ladezyklen
+      SONNEN_TOKEN: ${SONNEN_TOKEN:-}
       # Freiwillig: Wallbox von Sigenergy. IP-Adresse des Wechselrichters, Modbus TCP muss eingeschaltet sein
       SIGEN_HOST: ${SIGEN_HOST:-}
       SIGEN_WALLBOX_ID: ${SIGEN_WALLBOX_ID:-}

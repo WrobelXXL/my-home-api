@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import pytest
 
 SONNEN = {"Production_W": 5200, "Consumption_W": 900, "GridFeedIn_W": 1300, "Pac_total_W": -3000, "USOC": 64, "IP": "x",
-          "RSOC": 66, "RemainingCapacity_Wh": 6600, "Uac": 236.0, "Fac": 49.978, "SystemStatus": "OnGrid"}
+          "RSOC": 66, "RemainingCapacity_Wh": 6600, "Uac": 236.0, "Fac": 49.978, "SystemStatus": "OnGrid", "OperatingMode": "2"}
 ZUSTAENDE = {
     "sensor.wb": {"state": "11000", "attributes": {"unit_of_measurement": "W"}},
     "sensor.wbs": {"state": "charging", "attributes": {}},
@@ -21,6 +21,8 @@ class Ersatz(http.server.BaseHTTPRequestHandler):
             code = 500
         elif self.path == "/api/v2/status":
             code, d = 200, SONNEN
+        elif self.path == "/api/v2/battery" and self.headers["Auth-Token"] == "auch-ein-test":
+            code, d = 200, {"cyclecount": 1827.0}
         elif self.path.startswith("/api/states/"):
             if self.headers["Authorization"] != "Bearer nur-ein-test":
                 code = 401
@@ -37,7 +39,7 @@ class Ersatz(http.server.BaseHTTPRequestHandler):
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ersatz)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 ORT = f"127.0.0.1:{server.server_port}"
-os.environ.update(VERLAUF_DATEI=os.path.join(tempfile.mkdtemp(), "daten", "verlauf.db"), SONNEN_HOST=ORT, HA_URL=f"http://{ORT}/", HA_TOKEN="nur-ein-test", WALLBOX_LEISTUNG="sensor.wb",
+os.environ.update(VERLAUF_DATEI=os.path.join(tempfile.mkdtemp(), "daten", "verlauf.db"), SONNEN_HOST=ORT, SONNEN_TOKEN="auch-ein-test", HA_URL=f"http://{ORT}/", HA_TOKEN="nur-ein-test", WALLBOX_LEISTUNG="sensor.wb",
                   WALLBOX_STATUS="sensor.wbs", AUTO_LADESTAND="sensor.soc", AUTO_ANWESEND="sensor.fehlt",
                   WETTER="weather.haus")
 
@@ -51,21 +53,21 @@ def test_ganzer_weg():
     with TestClient(main.app) as c:
         for _ in range(50):
             d = c.get("/api/haus").json()
-            if d["verbunden"] and d["auto"]["stecker"]:
+            if d["verbunden"] and d["auto"]["stecker"] and d["batterie"]["zyklen"]:
                 break
             time.sleep(0.1)
         assert d["solar"] == {"kw": 5.2} and d["haushalt"] == {"kw": 0.9}
         assert d["netz"] == {"kw": -1.3, "zustand": "einspeisung"}
         assert d["batterie"] == {"prozent": 64, "kw": -3.0, "zustand": "laedt", "balken": 4, "balken_max": 5, "leer": False,
-                                 "inhalt_kwh": 6.6, "groesse_kwh": 10.0, "stunden": 1.2}
-        assert d["technik"] == {"volt": 236.0, "hertz": 49.98, "am_netz": True}
-        assert c.get("/api/verlauf?zeitraum=jahr").status_code == 422 and c.get("/api/verlauf").json()["zeitraum"] == "tag"
+                                 "inhalt_kwh": 6.6, "groesse_kwh": 10.0, "stunden": 1.2, "zyklen": 1827}
+        assert d["technik"] == {"volt": 236.0, "hertz": 49.98, "am_netz": True, "betriebsart": "Eigenverbrauch"}
+        assert c.get("/api/verlauf?zeitraum=quark").status_code == 422 and c.get("/api/verlauf?zeitraum=jahr&zurueck=1").json()["summen"] is None and c.get("/api/verlauf?zurueck=-1").status_code == 422 and c.get("/api/verlauf").json()["zeitraum"] == "tag"
         assert d["auto"] == {"da": True, "da_bekannt": True, "stecker": "laedt", "kw": 11.0, "ladestand": 57}
         assert d["wetter"] == "lightning-rainy" and d["steigt"] in (True, False)
 
 
 @pytest.mark.anyio
-async def test_ausfall(monkeypatch):
+async def test_ausfall():
     async def ja():
         return {"USOC": 5.0}
 
@@ -77,7 +79,7 @@ async def test_ausfall(monkeypatch):
     q.hole = nein
     await q.einmal()
     assert q.wert == {"USOC": 5.0} and q.fehler                           # kurz weg: alter Wert bleibt
-    monkeypatch.setattr(quellen, "HALTBAR", 0)
+    q.haltbar = 0
     assert q.wert is None                                                 # länger weg: nichts Altes zeigen
 
 

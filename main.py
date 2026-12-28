@@ -1,16 +1,17 @@
 """API für das Haus: holt die Messwerte und sagt der Webseite, was sie zeigen soll.
 
   GET /api/haus                         Solar, Haushalt, Netz, Batterie, Auto, Technik, Sonnenstand und Wetter
-  GET /api/verlauf?zeitraum=tag         heute alle fünf Minuten in kW, mit woche oder monat die Summen je Tag in kWh
+  GET /api/verlauf?zeitraum=tag         heute alle fünf Minuten in kW, mit woche oder monat die Summen je Tag in kWh,
+                                        mit jahr je Monat. zurueck=1 zeigt gestern, die letzte Woche und so weiter
 """
 import asyncio, os
 from contextlib import asynccontextmanager
 from typing import Literal
 from zoneinfo import ZoneInfo
 import httpx
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Query, Response
 from logik import haus, sonnenstand
-from quellen import Quelle, home_assistant, sonnen
+from quellen import Quelle, home_assistant, sonnen, sonnen_batterie
 from sigen import wallbox
 from verlauf import Verlauf
 
@@ -34,6 +35,10 @@ SENSOREN = {
 client = httpx.AsyncClient(timeout=4, trust_env=False)
 batterie = Quelle("Die sonnenBatterie", sonnen(client, SONNEN_HOST), None, pause=5)
 quellen = [batterie]
+zyklen = None
+if wert("SONNEN_TOKEN"):
+    zyklen = Quelle("Die Ladezyklen", sonnen_batterie(client, SONNEN_HOST, wert("SONNEN_TOKEN")), {}, pause=900, haltbar=86400)
+    quellen.append(zyklen)
 ha = None
 if wert("HA_URL") and wert("HA_TOKEN") and any(SENSOREN.values()):
     ha = Quelle("Home Assistant", home_assistant(client, wert("HA_URL"), wert("HA_TOKEN"), SENSOREN), {}, pause=5)
@@ -52,7 +57,9 @@ def stand():
     fahrzeug.update({k: v for k, v in (sigen.wert if sigen else {}).items() if v is not None})    # direkt gelesen geht vor
     wetter = fahrzeug.pop("wetter", None)
     sonne, steigt = sonnenstand(BREITE, LAENGE)
-    return haus(batterie.wert, fahrzeug, sonne, OHNE_KABEL_WEG, steigt, wetter)
+    d = haus(batterie.wert, fahrzeug, sonne, OHNE_KABEL_WEG, steigt, wetter)
+    d["batterie"]["zyklen"] = zyklen.wert.get("zyklen") if zyklen else None
+    return d
 
 
 @asynccontextmanager
@@ -75,6 +82,6 @@ async def lies(antwort: Response):
 
 
 @app.get("/api/verlauf")
-def lies_verlauf(antwort: Response, zeitraum: Literal["tag", "woche", "monat"] = "tag"):
+def lies_verlauf(antwort: Response, zeitraum: Literal["tag", "woche", "monat", "jahr"] = "tag", zurueck: int = Query(0, ge=0, le=3660)):
     antwort.headers["Cache-Control"] = "no-store"
-    return verlauf.lies(zeitraum)
+    return verlauf.lies(zeitraum, zurueck)

@@ -33,6 +33,9 @@ def batterie(prozent, leistung):
     }
 
 
+BETRIEBSART = {"1": "Manuell", "2": "Eigenverbrauch", "10": "Zeitsteuerung"}
+
+
 def speicher(s):
     """Inhalt und Größe der Batterie in kWh, dazu wie viele Stunden sie noch lädt oder reicht"""
     inhalt, stand, leistung = s.get("RemainingCapacity_Wh"), s.get("RSOC"), kw(s.get("Pac_total_W"))
@@ -133,6 +136,7 @@ def haus(sonnen, fahrzeug, sonne, ohne_kabel_weg=False, steigt=None, wetter=None
         "netz": {"kw": netz, "zustand": richtung(netz, "bezug", "einspeisung")},
         "batterie": batterie(s.get("USOC"), kw(s.get("Pac_total_W"))) | speicher(s),
         "technik": {"volt": s.get("Uac"), "hertz": None if s.get("Fac") is None else round(s["Fac"], 2),
-                    "am_netz": s["SystemStatus"].lower() == "ongrid" if s.get("SystemStatus") else None},
+                    "am_netz": s["SystemStatus"].lower() == "ongrid" if s.get("SystemStatus") else None,
+                    "betriebsart": BETRIEBSART.get(s.get("OperatingMode"))},
         "auto": auto(**fahrzeug, ohne_kabel_weg=ohne_kabel_weg),
     }
