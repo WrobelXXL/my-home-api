@@ -173,3 +173,14 @@ def test_ohne_snmp():
     g.erreichbar = stumm
     with pytest.raises(OSError):
         asyncio.run(g())
+
+
+def test_einrichten_ist_kein_ausfall(tmp_path):
+    g, t = Gedaechtnis(tmp_path / "g.db"), 1_800_000_000
+    def lauf(*folge):
+        for i, (nas, server) in enumerate(folge):
+            g.merke([{"id": "nas", "eingerichtet": True, "da": nas}, {"id": "server", "eingerichtet": True, "da": server}], t + i * 300)
+        g.schreibe()
+    lauf((False, False), (False, False), (True, False), (True, False), (False, False), (True, False))
+    assert g.verfuegbar(t + 1800) == {"nas": (75.0, t + 600)}              # ab der ersten Antwort, der Server hat noch nie geantwortet
+    assert g.verfuegbar(t + 31 * 86400) == {}                              # nichts mehr aus den letzten 30 Tagen

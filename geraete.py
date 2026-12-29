@@ -262,12 +262,14 @@ class Gedaechtnis:
         return {"geraet": geraet, "zeitraum": zeitraum, "von": bis - lang, "bis": bis, "schritt": schritt, "punkte": punkte}
 
     def verfuegbar(self, jetzt=None):
-        """{Gerät: (Prozent der letzten 30 Tage, seit wann gezählt wird)}"""
+        """{Gerät: (Prozent der letzten 30 Tage, seit wann gezählt wird)}. Gezählt wird ab der ersten Antwort, das Einrichten ist kein Ausfall"""
         if not self.bereit:
             return {}
         try:
             with closing(self.oeffne()) as db:
-                zeilen = db.execute("SELECT geraet, AVG(da), MIN(zeit) FROM geraete WHERE zeit >= ? GROUP BY geraet", [int(jetzt or time.time()) - 30 * 86400]).fetchall()
+                zeilen = db.execute(
+                    "SELECT geraet, AVG(da), MIN(zeit) FROM geraete JOIN (SELECT geraet, MIN(zeit) AS erste FROM geraete WHERE da > 0 GROUP BY geraet) USING (geraet) "
+                    "WHERE zeit >= MAX(?, erste) GROUP BY geraet", [int(jetzt or time.time()) - 30 * 86400]).fetchall()
         except sqlite3.Error as e:                                        # daran darf die Abfrage der Geräte nicht scheitern
             log.warning("Verlauf der Geräte nicht lesbar: %s", e)
             return {}
