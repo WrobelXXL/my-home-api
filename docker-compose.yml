@@ -25,6 +25,16 @@ services:
       BREITENGRAD: ${BREITENGRAD:-}
       LAENGENGRAD: ${LAENGENGRAD:-}
       ZEITZONE: ${ZEITZONE:-Europe/Berlin}
+      # Freiwillig: Seite "Server". Auf den Linux-Rechnern läuft dafür der prometheus-node-exporter (Port 9100)
+      SERVER_HOST: ${SERVER_HOST:-}
+      RASPI_HOST: ${RASPI_HOST:-}
+      NAS_HOST: ${NAS_HOST:-}
+      ROUTER_HOST: ${ROUTER_HOST:-}
+      SWITCH_HOST: ${SWITCH_HOST:-}
+      # Mit SNMP (nur lesend) kommen bei Router und Switch Laufzeit, Last und jede Buchse dazu
+      SNMP_COMMUNITY: ${SNMP_COMMUNITY:-}
+      # Schönere Namen für Platten, z. B. nas:sdc1=Backup, nas:sda1=Daten
+      PLATTEN: ${PLATTEN:-}
     volumes:
       # Verlauf für die Statistiken, bleibt bei neuen Versionen erhalten
       - verlauf:/daten

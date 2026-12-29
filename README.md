@@ -39,6 +39,25 @@ Die API merkt sich alle fünf Minuten die Mittelwerte, im Docker-Volume `verlauf
 Jahr). Sie fangen mit dem ersten Deploy an, die Batterie selbst merkt sich keine älteren Werte. Zu sehen sind Tag, Woche, Monat
 und Jahr, auch zurückgeblättert: Erzeugung, Verbrauch, Direktverbrauch, Netz, Batterie und Ladestand.
 
+## Server und Netzwerk
+
+Für die Karte „Mein Server“. Alles ist freiwillig, was fehlt, zeigt die Karte als „noch nicht verbunden“.
+
+| Name | Was |
+|---|---|
+| `SERVER_HOST`, `RASPI_HOST`, `NAS_HOST` | IP-Adressen der Linux-Rechner |
+| `ROUTER_HOST`, `SWITCH_HOST` | IP-Adressen von Router und Switch |
+| `SNMP_COMMUNITY` | Zugang für SNMP v2c, nur lesend. Ohne ihn ist nur zu sehen, ob Router und Switch antworten |
+| `PLATTEN` | Namen für Platten, z. B. `nas:sdc1=Server-Backup, nas:sda1=Daten` |
+
+Auf jedem Linux-Rechner läuft dafür der node-exporter: `sudo apt install prometheus-node-exporter`. Er hat keinen Login.
+Steht der Rechner im Internet, darf er nur auf der VPN-Adresse lauschen, in `/etc/default/prometheus-node-exporter`:
+`ARGS="--web.listen-address=<VPN-Adresse>:9100"`.
+
+Das Backup meldet der Server über den Ordner `/var/lib/prometheus/node-exporter`, in einer Datei mit der Endung `.prom`. Gelesen werden
+`server_backup_laeuft`, `_gelungen`, `_letzter_erfolg`, `_dauer_sekunden`, `_groesse_bytes`, `_neu_bytes`, `_datenbanken_gut`
+und `_datenbanken_fehler`.
+
 ## Neue Versionen von selbst holen
 
 GitHub erreicht ein Coolify im Heimnetz nicht, deshalb wirkt dort „Auto Deploy“ nicht. Der Dienst `deploy` fragt alle zwei
@@ -61,5 +80,6 @@ Scheitert ein Deploy, versucht er es erst beim nächsten Push wieder. Der Token 
 
 ## Aufbau
 
-`logik.py` macht aus Messwerten das Bild · `quellen.py` und `sigen.py` fragen die Geräte ab · `verlauf.py` merkt sich Werte für die Statistiken · `main.py` Adressen und Einstellungen · `deploy.py` holt neue Versionen ·
+`logik.py` macht aus Messwerten das Bild · `quellen.py` und `sigen.py` fragen die Geräte ab · `verlauf.py` merkt sich Werte für die Statistiken · `geraete.py` fragt Server und Netzwerk ab ·
+`main.py` Adressen und Einstellungen · `deploy.py` holt neue Versionen ·
 `python -m pytest` testet alles ohne echte Geräte
