@@ -39,8 +39,7 @@ class Ersatz(http.server.BaseHTTPRequestHandler):
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ersatz)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 ORT = f"127.0.0.1:{server.server_port}"
-ORDNER = os.path.join(tempfile.mkdtemp(), "daten")
-os.environ.update(VERLAUF_DATEI=os.path.join(ORDNER, "verlauf.db"), GERAETE_DATEI=os.path.join(ORDNER, "geraete.db"), SONNEN_HOST=ORT, SONNEN_TOKEN="auch-ein-test", HA_URL=f"http://{ORT}/", HA_TOKEN="nur-ein-test", WALLBOX_LEISTUNG="sensor.wb",
+os.environ.update(VERLAUF_DATEI=os.path.join(tempfile.mkdtemp(), "daten", "verlauf.db"), SONNEN_HOST=ORT, SONNEN_TOKEN="auch-ein-test", HA_URL=f"http://{ORT}/", HA_TOKEN="nur-ein-test", WALLBOX_LEISTUNG="sensor.wb",
                   WALLBOX_STATUS="sensor.wbs", AUTO_LADESTAND="sensor.soc", AUTO_ANWESEND="sensor.fehlt",
                   WETTER="weather.haus")
 
